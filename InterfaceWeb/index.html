@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keycube</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;900&display=swap" rel="stylesheet">
+<!-- Google Fonts: Inter Tight for the interface + the fonts offered in the "Font" menu -->
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;900&family=Archivo+Black&family=Poppins:wght@800&family=Bricolage+Grotesque:wght@800&family=Space+Grotesk:wght@700&family=Courier+Prime:wght@700&family=Press+Start+2P&family=Pacifico&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,7 +20,16 @@
   <div class="row">
     <button id="go">Type it</button>
     <button id="clear" class="secondary">Clear</button>
-    <label class="check"><input type="checkbox" id="record"> Record video</label>
+    <label class="check record">
+      <input type="checkbox" id="record">
+      <!-- camera icon -->
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>
+      </svg>
+      Record video
+    </label>
+    <label class="check">Before <input type="number" id="before" min="0" max="60" step="0.5" value="3"> s</label>
+    <label class="check">After <input type="number" id="after" min="0" max="60" step="0.5" value="1.5"> s</label>
     <select id="size">
       <option value="1920x1080">1920 × 1080 (horizontal)</option>
       <option value="1080x1920">1080 × 1920 (vertical)</option>
@@ -28,14 +38,35 @@
       <option value="#00FF00">Green screen</option>
       <option value="#0000FF">Blue screen</option>
     </select>
+    <label class="check">Background <input type="color" id="bgColor" value="#00ff00"></label>
     <label class="check">Text color <input type="color" id="color" value="#ffffff"></label>
+    <!-- Output font: value = font name, data-weight = boldness to use -->
+    <select id="font">
+      <option value="Inter Tight" data-weight="900">Font: Inter Tight</option>
+      <option value="Archivo Black" data-weight="400">Font: Archivo Black</option>
+      <option value="Poppins" data-weight="800">Font: Poppins</option>
+      <option value="Bricolage Grotesque" data-weight="800">Font: Bricolage Grotesque</option>
+      <option value="Space Grotesk" data-weight="700">Font: Space Grotesk</option>
+      <option value="Courier Prime" data-weight="700">Font: Courier Prime (typewriter)</option>
+      <option value="Press Start 2P" data-weight="400">Font: Press Start 2P (pixel)</option>
+      <option value="Pacifico" data-weight="400">Font: Pacifico (handwritten)</option>
+    </select>
+    <select id="cursor">
+      <option value="bar">Cursor: |  bar</option>
+      <option value="underscore">Cursor: _  underscore</option>
+      <option value="block">Cursor: ■  block</option>
+      <option value="keycube">Cursor: keycube</option>
+      <option value="none">Cursor: none</option>
+    </select>
     <div class="speed">
       <label for="speed" style="margin:0">Speed</label>
       <input type="range" id="speed" min="10" max="200" value="60">
+      <input type="number" id="speedNum" min="10" max="2000" value="150"> ms
     </div>
     <div class="speed">
       <label for="textsize" style="margin:0">Text size</label>
       <input type="range" id="textsize" min="40" max="200" value="80">
+      <input type="number" id="textsizeNum" min="10" max="500" value="80"> px
     </div>
   </div>
 

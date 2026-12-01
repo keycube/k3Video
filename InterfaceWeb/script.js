@@ -29,6 +29,17 @@ let lastTypeTime = 0;    // keeps cursor solid while typing
 let timer = null;
 let runId = 0;           // cancels an old run when a new one starts
 
+// Keep the text size slider and number box in sync
+const sizeSlider = document.getElementById('textsize');
+const sizeNumber = document.getElementById('textsizeNum');
+sizeSlider.addEventListener('input', () => { sizeNumber.value = sizeSlider.value; });
+sizeNumber.addEventListener('input', () => { sizeSlider.value = sizeNumber.value; });
+
+// The Green/Blue screen menu is a shortcut: it sets the background color picker
+document.getElementById('bg').addEventListener('change', e => {
+  document.getElementById('bgColor').value = e.target.value.toLowerCase();
+});
+
 // ---------- Drawing ----------
 function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -70,13 +81,57 @@ function layout(full, count, maxW) {
   return shown;
 }
 
+// "keycube" cursor: a small 3D cube with 6 little keys on its front face.
+// (left, bottom) = bottom-left corner of the front face.
+function drawKeycube(left, bottom) {
+  const s = FONT_SIZE * 0.6;      // size of the front face
+  const d = s * 0.3;              // depth of the cube (top and side faces)
+  const top = bottom - s;
+
+  // Front face
+  ctx.fillRect(left, top, s, s);
+
+  // Top and right faces, then darkened a little for a 3D shading effect
+  // (kept fully opaque so the green screen removal doesn't eat them)
+  ctx.beginPath();
+  ctx.moveTo(left, top); ctx.lineTo(left + d, top - d); ctx.lineTo(left + s + d, top - d); ctx.lineTo(left + s, top);
+  ctx.moveTo(left + s, top); ctx.lineTo(left + s + d, top - d); ctx.lineTo(left + s + d, bottom - d); ctx.lineTo(left + s, bottom);
+  ctx.fill();
+  const textColor = ctx.fillStyle;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fill();
+
+  // 6 little keys (3 columns x 2 rows), drawn in the background color
+  ctx.fillStyle = document.getElementById('bgColor').value;
+  const gap = s * 0.1;
+  const key = (s - 4 * gap) / 3;
+  const startY = top + (s - 2 * key - gap) / 2;   // center the 2 rows vertically
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 3; col++) {
+      ctx.fillRect(left + gap + col * (key + gap), startY + row * (key + gap), key, key);
+    }
+  }
+  ctx.fillStyle = textColor;
+}
+
+// The font chosen in the "Font" menu, as a canvas font string, e.g. '900 80px "Inter Tight"'
+function currentFont(size) {
+  const option = document.getElementById('font').selectedOptions[0];
+  return `${option.dataset.weight} ${size}px "${option.value}", system-ui, sans-serif`;
+}
+
+// Fonts only download when first used, so load the chosen one right away
+document.getElementById('font').addEventListener('change', () => {
+  document.fonts.load(currentFont(40)).catch(() => {});
+});
+
 function draw() {
   // Read the text size slider
-  FONT_SIZE = Number(document.getElementById('textsize').value);
+  FONT_SIZE = Number(document.getElementById('textsizeNum').value) || 80;   // the number box (kept in sync with the slider)
   LINE_H = FONT_SIZE * 1.2;
-  FONT = `900 ${FONT_SIZE}px "Inter Tight", system-ui, sans-serif`;
+  FONT = currentFont(FONT_SIZE);
 
-  ctx.fillStyle = document.getElementById('bg').value;   // background: green or blue screen
+  ctx.fillStyle = document.getElementById('bgColor').value;   // background color (picker)
   ctx.fillRect(0, 0, W, H);
 
   ctx.font = FONT;
@@ -97,7 +152,12 @@ function draw() {
     const last = lines[lines.length - 1] || '';
     const x = PAD + ctx.measureText(last).width;
     const y = PAD + (lines.length - 1) * LINE_H + offset;
-    ctx.fillRect(x + 8, y, FONT_SIZE * 0.12, FONT_SIZE);   // thin modern bar cursor
+    const style = document.getElementById('cursor').value;   // chosen in the "Cursor" menu
+    if (style === 'bar')        ctx.fillRect(x + 8, y, FONT_SIZE * 0.12, FONT_SIZE);                        // |
+    if (style === 'underscore') ctx.fillRect(x + 6, y + FONT_SIZE * 0.9, FONT_SIZE * 0.55, FONT_SIZE * 0.1); // _
+    if (style === 'block')      ctx.fillRect(x + 6, y + FONT_SIZE * 0.2, FONT_SIZE * 0.55, FONT_SIZE * 0.7); // ■
+    if (style === 'keycube')    drawKeycube(x + 10, y + FONT_SIZE * 0.9);                                 // little 3D cube
+    // 'none' draws nothing
   }
 }
 
@@ -152,8 +212,20 @@ function stopRecording(throwAway) {
 }
 
 // ---------- Typing ----------
+// Time between two letters, in milliseconds, read from the number box
 function delay() {
-  return 210 - Number(speed.value);   // slider left = slow, right = fast
+  return Number(speedNum.value) || 150;
+}
+
+// Keep the speed slider and number box in sync.
+// Slider right = fast (small delay), so: delay = 210 - slider value
+const speedNum = document.getElementById('speedNum');
+speed.addEventListener('input', () => { speedNum.value = 210 - speed.value; });
+speedNum.addEventListener('input', () => { speed.value = 210 - speedNum.value; });
+
+// Read a number box in seconds ("before" or "after") and return milliseconds
+function seconds(id) {
+  return (Number(document.getElementById(id).value) || 0) * 1000;
 }
 
 async function typeOut() {
@@ -175,7 +247,8 @@ async function typeOut() {
     if (id !== runId) return;
     if (i >= chars.length) {
       // Let the cursor blink for a moment at the end, then stop
-      if (recording) timer = setTimeout(() => stopRecording(false), 1500);
+      // Keep recording for the "After" time (seconds) once the text is finished
+      if (recording) timer = setTimeout(() => stopRecording(false), seconds('after'));
       return;
     }
     const ch = chars[i++];
@@ -185,8 +258,8 @@ async function typeOut() {
     timer = setTimeout(next, delay() + extra + Math.random() * 30);
   }
 
-  // Wait 3 seconds before the first letter when recording (empty box at the start of the video)
-  timer = setTimeout(next, recording ? 3000 : 0);
+  // Wait the "Before" time before the first letter when recording (empty box at the start of the video)
+  timer = setTimeout(next, recording ? seconds('before') : 0);
 }
 
 document.getElementById('go').addEventListener('click', typeOut);
